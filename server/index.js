@@ -44,11 +44,12 @@ io.on('connection',s=>{
     if(!me||me.sid!==s.id||!room.select||room.match||me.ready)return;
     me.char=(me.char+Math.sign(dx|0)+4*Math.sign(dy|0)+12)%12;lobby(room);
   });
+  s.on('pick',i=>{if(me&&me.sid===s.id&&room.select&&!room.match&&!me.ready){me.char=int(i,CHARS.length);lobby(room);}});
   s.on('ready',v=>{if(me&&me.sid===s.id&&room.select&&!room.match){me.ready=!!v;begin(room);lobby(room);}});
   s.on('input',v=>{
     if(!me||me.sid!==s.id||!v||!Number.isInteger(v.b))return;
     const i=room.inputs.get(me.id)||{held:0,hit:0},b=v.b&511;
-    i.hit|=b&~i.held;i.held=b;i.x=Math.max(-1,Math.min(1,Number(v.x)||0));room.inputs.set(me.id,i);
+    i.hit|=b&~i.held;i.held=b;i.x=Math.max(-1,Math.min(1,Number(v.x)||0));i.y=Math.max(-1,Math.min(1,Number(v.y)||0));room.inputs.set(me.id,i);
   });
   s.on('setup',({mode,arena}={})=>{if(host&&!room.match){room.mode=int(mode,MODES.length);room.arena=int(arena,ARENAS.length);lobby(room);}});
   s.on('start',()=>{

@@ -20,7 +20,20 @@ body{touch-action:none;background:radial-gradient(circle at 50% 40%,#2b3566,#0b0
 #pad [data-b]{filter:saturate(.75);border-color:#d8c9a0;outline:1vh solid #0009}
 #pad [data-b].on{filter:brightness(1.5)}
 #turn{display:none}@media(orientation:portrait){#turn{display:flex;z-index:9;background:#000}}
+#pick{position:fixed;inset:0;z-index:20;display:flex;gap:2vw;padding:3vmin max(3vmin,env(safe-area-inset-left));background:#0d0922;color:#fff;font-family:system-ui,sans-serif}
+#pick[hidden]{display:none}
+#grid{flex:3;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:1.5vmin;min-height:0}
+#grid button{min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid transparent;border-radius:10px;color:#fff;font:700 3vmin system-ui;background:#1c1542}
+#grid button.sel{border-color:var(--k);background:#33276e}
+#grid svg{height:60%;stroke:var(--k)}
+#info{flex:1.4;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;font-size:3.6vmin;min-width:0}
+#info h2{font:italic 900 7vmin Impact,sans-serif;color:var(--k)}
+#info svg{height:34vh;stroke:var(--k)}
+#lock{width:100%;padding:3vmin;border:0;border-radius:12px;font:900 6vmin Impact,sans-serif;background:#ffd23f;color:#160a20}
+#lock.on{background:#4f9e2f;color:#fff}
+@media(orientation:portrait){#pick{flex-direction:column}#grid{grid-template-columns:repeat(3,1fr)}#info svg{height:12vh}}
 </style>
+<div id="pick" hidden><div id="grid"></div><div id="info"></div></div>
 <div class="screen" id="join"><h1>Join the fight</h1><input id="name" maxlength="12" placeholder="Nickname"><button id="go">Join</button><p id="err"></p></div>
 <div id="pad" hidden><div id="me"><span id="face"></span><b id="who"></b><div class="bar"><i id="hp" style="background:#ffc21f"></i></div><div class="bar"><i id="ult" style="background:#38c6ff;width:0"></i></div></div>
 <div id="time"></div><span id="dot"></span><div id="card"></div>
@@ -30,14 +43,14 @@ body{touch-action:none;background:radial-gradient(circle at 50% 40%,#2b3566,#0b0
 <button data-b="16" aria-label="Block" style="right:2vh;bottom:39vh;width:16vh;height:16vh;background:#4f9e2f"><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V6z"/></svg></button>
 <button data-b="64" aria-label="Ultimate" style="right:23vh;bottom:36vh;width:16vh;height:16vh;background:#c2410c"><svg viewBox="0 0 24 24"><path d="M12 1l3 7 7-3-3 7 3 7-7-3-3 7-3-7-7 3 3-7-3-7 7 3z"/></svg><em id="uc" style="--p:100%"></em></button>
 <button data-b="32" aria-label="Special" style="right:40vh;bottom:23vh;width:16vh;height:16vh;background:#7a26b8"><svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-6 5 2 8-6-5-6 5 2-8-6-5h7z"/></svg><em id="sc"></em></button>
-<button data-b="4" aria-label="Jump" style="right:40vh;bottom:4vh;width:16vh;height:16vh;background:#1565c0"><svg viewBox="0 0 24 24"><path d="M12 2l9 10h-5v10H8V12H3z"/></svg></button>
+<button data-b="4" aria-label="Smash" style="right:40vh;bottom:4vh;width:16vh;height:16vh;background:#1565c0"><svg viewBox="0 0 24 24"><path d="M3 3h13l3 5-3 5h-4v9H7v-9H3z"/></svg></button>
 <button data-b="128" aria-label="Dash" style="right:62vh;bottom:4vh;width:16vh;height:16vh;background:#0e8fb0"><svg viewBox="0 0 24 24"><path d="M3 4l9 8-9 8zm9 0l9 8-9 8z"/></svg><em id="dc"></em></button>
 </div>
 <div class="screen" id="turn"><h1>Turn your phone sideways</h1></div>
 <script src="/socket.io/socket.io.js"></script><script type="module">
 import {CHARS,INFO} from '/shared/roster.js';
 const $=id=>document.getElementById(id),s=io(),code=new URLSearchParams(location.search).get('room'),key='sf-'+code;
-let joined=false,num,phase='lobby',ready=false,x=0,flick='',sid=null;
+let joined=false,num,phase='lobby',ready=false,x=0,y=0,flick='',sid=null;
 const active=new Map();
 const join=()=>s.emit('join',{code,name:$('name').value,token:localStorage[key]},r=>{
   if(r.error){$('join').hidden=false;return $('err').textContent=r.error;}
@@ -48,7 +61,7 @@ s.on('disconnect',()=>{release();$('dot').className='off';});
 function send(){
   if(phase!=='fight')return;
   let b=0;for(const v of active.values())b|=v;
-  s.emit('input',{b,x});
+  s.emit('input',{b,x,y});
 }
 s.on('lobby',l=>{
   const p=l.players.find(p=>p.num===num);if(!joined||!p)return;
@@ -80,12 +93,24 @@ function move(e){
     if(f&&f!==flick){s.emit('nav',{dx:f});buzz();}flick=f;return;
   }
   x=Math.abs(dx)<.15?0:Math.abs(dx)>.5?Math.sign(dx):Math.sign(dx)*.5;
-  if(x!==sid){sid=x;send();}
+  y=Math.abs(dy)<.25?0:Math.abs(dy)>.6?Math.sign(dy):Math.sign(dy)*.5;
+  if(x+','+y!==sid){sid=x+','+y;send();}
 }
-function center(){pid=null;x=0;flick='';sid=null;$('knob').style.transform='';send();}
+function center(){pid=null;x=y=0;flick='';sid=null;$('knob').style.transform='';send();}
 base.onpointerdown=e=>{e.preventDefault();pid=e.pointerId;base.setPointerCapture(pid);move(e);};
 base.onpointermove=move;
 base.onpointerup=base.onpointercancel=base.onlostpointercapture=e=>{if(e.pointerId===pid)center();};
 function release(){active.clear();document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));center();}
 document.addEventListener('visibilitychange',release);addEventListener('blur',release);
+// phone fighter select: tap to preview, lock in; the controller returns when the fight starts
+const man='<svg viewBox="0 0 40 60" fill="none" stroke-width="4" stroke-linecap="round"><circle cx="20" cy="10" r="7"/><path d="M20 17v21M20 38l-10 18M20 38l11 17M20 23L8 33M20 23l13-7"/></svg>';
+const cards=CHARS.map((C,i)=>{const el=document.createElement('button');el.style.setProperty('--k',C.c);el.innerHTML=man+C.n.split(' ')[0];
+  el.onclick=()=>{if(!ready){s.emit('pick',i);buzz();}};$('grid').append(el);return el;});
+s.on('lobby',l=>{
+  const p=l.players.find(p=>p.num===num),on=joined&&p&&l.phase==='select';$('pick').hidden=!on;if(!on)return;
+  cards.forEach((el,i)=>el.classList.toggle('sel',i===p.char));
+  const C=CHARS[p.char],I=INFO[p.char];$('info').style.setProperty('--k',C.c);
+  $('info').innerHTML=`<h2>${C.n}</h2>${man}<div>${I[0]}<br>Special: ${I[1]}<br>Ultimate: ${I[2]}</div><button id="lock" class="${p.ready?'on':''}">${p.ready?'Locked in. Tap to change':'Lock in'}</button>`;
+  $('lock').onclick=()=>{s.emit('ready',!p.ready);buzz();};
+});
 </script>
