@@ -8,6 +8,7 @@ import {createMatch,step,DT} from './engine.js';
 import {CHARS,ARENAS,MODES} from '../shared/roster.js';
 const dir=p=>fileURLToPath(new URL(p,import.meta.url));
 const app=express(),srv=http.createServer(app),io=new Server(srv,{maxHttpBufferSize:2000});
+app.get('/server/engine.js',(q,r)=>r.sendFile(dir('./engine.js')));
 app.use(express.static(dir('../client')));app.use('/shared',express.static(dir('../shared')));
 const rooms=new Map();
 const lobby=r=>io.to(r.code).emit('lobby',{mode:r.mode,arena:r.arena,playing:!!r.match,phase:r.match?'fight':r.select?'select':'lobby',players:[...r.players.values()].map(({id,name,char,on,num,ready})=>({id,name,char,on,num,ready}))});

@@ -5,3 +5,9 @@ button,select,input{font:inherit;padding:.6em 1em;border:3px solid #fff;border-r
 button:focus{outline:4px solid #ffd23f}
 .screen{position:fixed;inset:0;padding:3vmin;display:flex;flex-direction:column;align-items:center;gap:2vmin;overflow:auto;background:#120d2bee}
 [hidden]{display:none!important}
+#lobby{align-items:flex-start;justify-content:center;padding:5vh 5vw;background:linear-gradient(100deg,#0b0620f2 40%,#0b062000 62%)}
+#lobby h1{font-size:8.5vw;line-height:.9;transform:skewX(-6deg);text-shadow:.07em .07em 0 #e4245c}
+.join{display:flex;gap:2vw;align-items:center;font-size:2vw}.join img{width:28vh;border:.6vh solid #ffd23f}.join b{display:block;font:900 5vw Impact,sans-serif;letter-spacing:.1em}.join small{font-size:1vw}
+#count{font-size:1.6vw}#list{display:grid;grid-template-columns:1fr 1fr;gap:.5vh 2vw;font-size:1.5vw;min-height:12vh}
+.bar{display:flex;gap:1vw;font-size:1.6vw}
+#start{background:#ff7a1f;color:#160a20}button:focus,select:focus{outline:.7vh solid #ffd23f;outline-offset:.4vh}
