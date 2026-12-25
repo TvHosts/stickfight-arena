@@ -18,3 +18,16 @@ export const ARENAS=[
 {n:'Cyber City',sky:['#050522','#3a1064'],floor:'#10102a',p:[[150,600,340],[1110,600,340],[620,400,360]]},
 {n:'Sky Temple',sky:['#2468c9','#bfe6ff'],floor:'#d8cfb8',p:[[130,610,280],[470,460,240],[890,460,240],[1190,610,280],[680,300,240]]}];
 export const MODES=['Free-for-All','Team Battle','Last Stickman Standing','Score Battle'];
+// fighting style, special name, ultimate name
+export const INFO=`Explosive brawler|Magma Slam|Inferno Nova
+Lightning rushdown|Volt Dash|Storm Frenzy
+Teleporting killer|Shadow Step|Night Flurry
+Heavy zoner|Freeze Shard|Glacier Fall
+Gravity control|Void Pull|Singularity
+Fast aerial|Air Blade|Cyclone
+Slow powerhouse|Quake Slam|Rockfall
+Defensive blade|Holy Guard|Dawn Beam
+Ranged tech|Pulse Laser|Orbital Beam
+All-round power|Dragon Orb|Dragon Breath
+Crowd control|Mind Grip|Mind Rain
+Reach and damage|Reap Dash|Soul Burst`.split('\n').map(r=>r.split('|'));

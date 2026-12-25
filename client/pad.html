@@ -1,28 +1,79 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Controller</title><link rel="stylesheet" href="style.css">
-<style>body{touch-action:none}#pad{display:flex;justify-content:space-between;align-items:flex-end;justify-content:space-between;flex-direction:row}
-#pad div{display:grid;gap:2vmin;grid-template-columns:repeat(2,19vmin)}#pad div+div{grid-template-columns:repeat(3,19vmin)}
-#pad button{height:22vmin;padding:0;touch-action:none}#pad button.on{background:#ffd23f;color:#000;transform:scale(.93)}</style>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Controller</title><link rel="stylesheet" href="style.css">
+<style>
+body{touch-action:none;background:radial-gradient(circle at 50% 0,#2a2d36,#0c0d11 70%);--c:#ffd23f}
+#pad{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 10px) 3vw calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;justify-content:space-between;gap:1vh}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--c);padding-bottom:8px}
+#dot{width:14px;height:14px;border-radius:50%;background:#3ee66b;box-shadow:0 0 10px #3ee66b}#dot.off{background:#f44;box-shadow:0 0 10px #f44}
+#card{text-align:center;font-size:clamp(16px,3vh,26px);color:var(--c);min-height:3.2em}
+.row{display:flex;justify-content:space-between;align-items:center}
+[data-b]{border:2px solid #777e8c;background:linear-gradient(#444a57,#1b1e25);box-shadow:0 5px 0 #000,inset 0 1px 2px #fff5;color:#fff;font:900 18px system-ui;touch-action:none;padding:0}
+.on{transform:translateY(4px) scale(.94);box-shadow:0 0 18px var(--c)!important}
+.sh{width:21vw;height:7vh;border-radius:40% 40% 12px 12px}
+#base{width:44vw;height:44vw;max-height:30vh;max-width:30vh;border-radius:50%;background:radial-gradient(#08090c 55%,#3a404c);box-shadow:inset 0 6px 14px #000,0 0 0 3px #555c6a;position:relative;touch-action:none}
+#nub{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;background:radial-gradient(circle at 40% 30%,#7b8292,#1d2027);box-shadow:0 8px 12px #000;pointer-events:none}
+#abxy{width:46vw;height:46vw;max-height:31vh;max-width:31vh;position:relative}
+#abxy button{position:absolute;width:36%;height:36%;border-radius:50%;font-size:26px}
+.bars{display:grid;gap:6px;font-size:14px}meter{width:100%;height:18px}
+#turn{display:none}@media(orientation:landscape) and (max-height:600px){#turn{display:flex;z-index:9;background:#000}}
+</style>
 <div class="screen" id="join"><h1>Join the fight</h1><input id="name" maxlength="12" placeholder="Nickname"><button id="go">Join</button><p id="err"></p></div>
-<div class="screen" id="wait" hidden><h1 id="who"></h1><select id="char"></select><p>Waiting for the TV to start. Turn your phone sideways.</p></div>
-<div class="screen" id="pad" hidden><div><button data-b="1">Left</button><button data-b="2">Right</button></div>
-<div><button data-b="32">Special</button><button data-b="64">Ultimate</button><button data-b="4">Jump</button><button data-b="16">Block</button><button data-b="8" style="grid-column:span 2">Attack</button></div></div>
+<div id="pad" hidden><header><b id="who"></b><span id="dot"></span></header><div id="card"></div>
+<div class="row"><button class="sh" data-b="64">LT<br><small>Ultimate</small></button><button class="sh" data-b="16">LB<br><small>Block</small></button><button class="sh" data-b="4">RB<br><small>Jump</small></button><button class="sh" data-b="8">RT<br><small>Attack</small></button></div>
+<div class="row"><div id="base"><div id="nub"></div></div>
+<div id="abxy"><button data-b="32" style="left:32%;top:0;color:#ffd23f">Y</button><button data-b="8" style="left:0;top:32%;color:#4aa8ff">X</button><button data-b="16" style="right:0;top:32%;color:#ff4d5e">B</button><button data-b="4" style="left:32%;bottom:0;color:#3ee66b">A</button></div></div>
+<div id="help" style="text-align:center;font-size:14px"></div>
+<div class="bars"><label>Health<meter id="hp" max="100" value="100"></meter></label><label id="sl">Special (Y)<meter id="sp" max="3" value="3"></meter></label><label id="ul">Ultimate (LT)<meter id="ult" max="100" value="0"></meter></label></div></div>
+<div class="screen" id="turn"><h1>Hold your phone upright</h1></div>
 <script src="/socket.io/socket.io.js"></script><script type="module">
-import {CHARS} from '/shared/roster.js';
+import {CHARS,INFO} from '/shared/roster.js';
 const $=id=>document.getElementById(id),s=io(),code=new URLSearchParams(location.search).get('room'),key='sf-'+code;
-let joined=false,id=0,num,held=0;
-$('char').innerHTML=CHARS.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');
+let joined=false,num,phase='lobby',ready=false,x=0,up=false,flick='',sid=null;
+const active=new Map();
 const join=()=>s.emit('join',{code,name:$('name').value,token:localStorage[key]},r=>{
-  if(r.error)return $('err').textContent=r.error;
-  localStorage[key]=r.token;joined=true;num=r.num;$('char').value=r.char;$('join').hidden=true;$('who').textContent=`You are player ${num}`;});
+  if(r.error){$('join').hidden=false;return $('err').textContent=r.error;}
+  localStorage[key]=r.token;joined=true;num=r.num;$('join').hidden=true;$('pad').hidden=false;$('dot').className='';});
 $('go').onclick=join;
 s.on('connect',()=>{if(joined||localStorage[key])join();});
-s.on('disconnect',()=>{held=0;$('who').textContent='Reconnecting…';});
-$('char').onchange=()=>s.emit('char',+$('char').value);
-s.on('lobby',l=>{if(!joined)return;$('wait').hidden=l.playing;$('pad').hidden=!l.playing;$('who').textContent=`You are player ${num}`;if(!l.playing)held=0;});
-for(const b of document.querySelectorAll('[data-b]')){
-  const set=on=>{held=on?held|b.dataset.b:held&~b.dataset.b;b.classList.toggle('on',on);s.emit('input',held);if(on)navigator.vibrate?.(15);};
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(true);};
-  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>set(false);
-  b.oncontextmenu=e=>e.preventDefault();
+s.on('disconnect',()=>{release();$('dot').className='off';});
+function send(){
+  if(phase!=='fight')return;
+  let b=up?4:0;for(const v of active.values())b|=v;
+  s.emit('input',{b,x});
 }
+s.on('lobby',l=>{
+  const p=l.players.find(p=>p.num===num);if(!joined||!p)return;
+  if(phase!==l.phase)release();phase=l.phase;ready=p.ready;
+  const C=CHARS[p.char];document.body.style.setProperty('--c',C.c);
+  $('who').textContent=`P${p.num} ${p.name}`;
+  $('card').innerHTML=phase==='lobby'?'Waiting for the TV':`${C.n}<br><small>${phase==='select'?(ready?'Locked in':INFO[p.char][0]):INFO[p.char][1]+' and '+INFO[p.char][2]}</small>`;
+  $('help').textContent=phase==='select'?'Stick: choose. A: lock in. B: change.':'';
+});
+s.on('me',m=>{$('hp').value=m.hp;$('sp').value=3-m.cd;$('ult').value=m.ult;});
+const buzz=()=>navigator.vibrate?.(15);
+for(const el of document.querySelectorAll('[data-b]')){
+  el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');buzz();
+    const b=+el.dataset.b;
+    if(phase==='select'){if(b===4)s.emit('ready',true);if(b===16)s.emit('ready',false);return;}
+    active.set(el,b);send();};
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>{el.classList.remove('on');if(active.delete(el))send();};
+}
+const base=$('base');let pid=null;
+function move(e){
+  if(e.pointerId!==pid)return;
+  const r=base.getBoundingClientRect();let dx=(e.clientX-r.left)/r.width*2-1,dy=(e.clientY-r.top)/r.height*2-1;
+  const d=Math.hypot(dx,dy);if(d>1){dx/=d;dy/=d;}
+  $('nub').style.transform=`translate(${dx*55}%,${dy*55}%)`;
+  if(phase==='select'){
+    const f=d<.5?'':Math.abs(dx)>Math.abs(dy)?`${Math.sign(dx)},0`:`0,${Math.sign(dy)}`;
+    if(f&&f!==flick){const[a,b]=f.split(',').map(Number);s.emit('nav',{dx:a,dy:b});buzz();}flick=f;return;
+  }
+  x=Math.abs(dx)<.2?0:Math.round(dx*10)/10;up=dy<-.7;
+  const k=`${x},${up}`;if(k!==sid){sid=k;send();}
+}
+function center(){pid=null;x=0;up=false;flick='';sid=null;$('nub').style.transform='';send();}
+base.onpointerdown=e=>{e.preventDefault();pid=e.pointerId;base.setPointerCapture(pid);move(e);};
+base.onpointermove=move;
+base.onpointerup=base.onpointercancel=base.onlostpointercapture=e=>{if(e.pointerId===pid)center();};
+function release(){active.clear();document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));center();}
+document.addEventListener('visibilitychange',release);addEventListener('blur',release);
 </script>

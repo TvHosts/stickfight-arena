@@ -2,7 +2,7 @@ import {CHARS,ARENAS} from '../shared/roster.js';
 export const W=1600,H=900,FLOOR=780,DT=1/60;
 export const BIT={l:1,r:2,j:4,a:8,b:16,s:32,u:64};
 export function createMatch(players,mode,arena){
-  return {mode,arena,time:120,shots:[],events:[],over:null,f:players.map((p,i)=>spawn({id:p.id,name:p.name,char:p.char,team:mode===1?i%2:i,kills:0,prev:0},i,players.length))};
+  return {mode,arena,time:120,intro:4,shots:[],events:[],over:null,f:players.map((p,i)=>spawn({id:p.id,name:p.name,char:p.char,team:mode===1?i%2:i,kills:0,prev:0},i,players.length))};
 }
 function spawn(f,i,n){return Object.assign(f,{x:150+1300*(i+.5)/n,y:FLOOR,vx:0,vy:0,face:i<n/2?1:-1,hp:100,ult:f.ult||0,cd:0,atk:0,combo:0,chain:0,stun:0,inv:1.5,dead:0,act:'',actT:0,block:false,jumps:0,done:false})}
 const foes=(m,f)=>m.f.filter(o=>o!==f&&!o.dead&&o.team!==f.team);
@@ -50,6 +50,7 @@ function ultStep(m,f){
 }
 export function step(m,inputs){
   if(m.over)return;
+  if(m.intro>0){m.intro-=DT;for(const i of inputs.values())i.hit=0;return;}
   m.time-=DT;
   m.f.forEach((f,i)=>{
     const inp=inputs.get(f.id)||{held:0,hit:0},held=inp.held,press=inp.hit;inp.hit=0;
@@ -63,8 +64,8 @@ export function step(m,inputs){
     const free=!f.dead&&!f.stun;
     f.block=free&&!f.act&&!!(held&BIT.b);
     if(free&&!f.act&&!f.block){
-      const d=(held&BIT.r?1:0)-(held&BIT.l?1:0);
-      f.vx=d*C.sp;if(d)f.face=d;
+      const d=inp.x||0;
+      f.vx=d*C.sp;if(d)f.face=Math.sign(d);
       if(press&BIT.j&&f.jumps<2){f.vy=-950;f.jumps++;fx(m,'dust',f.x,f.y,'#ddd');}
       if(press&BIT.u&&f.ult>=100)ultimate(m,f);
       else if(press&BIT.s&&!f.cd)special(m,f);
