@@ -1,0 +1,1 @@
+{"name":"stickfight-arena","version":"1.0.0","type":"module","scripts":{"start":"node server/index.js","dev":"node --watch server/index.js"},"engines":{"node":">=18.11"},"dependencies":{"express":"4.21.2","qrcode":"1.5.4","socket.io":"4.8.1"}}

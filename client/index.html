@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>StickFight Arena</title><link rel="stylesheet" href="style.css">
+<canvas id="cv" width="1600" height="900" style="width:100vw;height:100dvh;object-fit:contain"></canvas>
+<div class="screen" id="lobby"><h1>StickFight Arena</h1>
+<div style="display:flex;gap:5vw;align-items:center;font-size:2.4vw"><div style="text-align:center"><img id="qr" alt="Join QR code" style="width:40vh"><div>Room <b id="code"></b></div><small id="url"></small></div>
+<div><div id="count"></div><div id="list"></div></div></div>
+<div><select id="mode"></select> <select id="arena"></select> <button id="start">Start match</button></div></div>
+<div class="screen" id="result" hidden><h1 id="title"></h1><div id="rows" style="font-size:4vh"></div><button id="again">Rematch</button><button id="menu">Back to lobby</button></div>
+<script src="/socket.io/socket.io.js"></script><script type="module" src="tv.js"></script>

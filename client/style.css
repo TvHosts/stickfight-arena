@@ -1,0 +1,7 @@
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}
+body{background:#120d2b;color:#fff;font:700 18px system-ui,sans-serif;height:100dvh;overflow:hidden}
+h1{font:italic 900 clamp(32px,5vw,84px) Impact,sans-serif;color:#ffd23f;text-shadow:4px 4px 0 #e4245c}
+button,select,input{font:inherit;padding:.6em 1em;border:3px solid #fff;border-radius:8px;background:#2b2160;color:#fff}
+button:focus{outline:4px solid #ffd23f}
+.screen{position:fixed;inset:0;padding:3vmin;display:flex;flex-direction:column;align-items:center;gap:2vmin;overflow:auto;background:#120d2bee}
+[hidden]{display:none!important}

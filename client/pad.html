@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Controller</title><link rel="stylesheet" href="style.css">
+<style>body{touch-action:none}#pad{display:flex;justify-content:space-between;align-items:flex-end;justify-content:space-between;flex-direction:row}
+#pad div{display:grid;gap:2vmin;grid-template-columns:repeat(2,19vmin)}#pad div+div{grid-template-columns:repeat(3,19vmin)}
+#pad button{height:22vmin;padding:0;touch-action:none}#pad button.on{background:#ffd23f;color:#000;transform:scale(.93)}</style>
+<div class="screen" id="join"><h1>Join the fight</h1><input id="name" maxlength="12" placeholder="Nickname"><button id="go">Join</button><p id="err"></p></div>
+<div class="screen" id="wait" hidden><h1 id="who"></h1><select id="char"></select><p>Waiting for the TV to start. Turn your phone sideways.</p></div>
+<div class="screen" id="pad" hidden><div><button data-b="1">Left</button><button data-b="2">Right</button></div>
+<div><button data-b="32">Special</button><button data-b="64">Ultimate</button><button data-b="4">Jump</button><button data-b="16">Block</button><button data-b="8" style="grid-column:span 2">Attack</button></div></div>
+<script src="/socket.io/socket.io.js"></script><script type="module">
+import {CHARS} from '/shared/roster.js';
+const $=id=>document.getElementById(id),s=io(),code=new URLSearchParams(location.search).get('room'),key='sf-'+code;
+let joined=false,id=0,num,held=0;
+$('char').innerHTML=CHARS.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');
+const join=()=>s.emit('join',{code,name:$('name').value,token:localStorage[key]},r=>{
+  if(r.error)return $('err').textContent=r.error;
+  localStorage[key]=r.token;joined=true;num=r.num;$('char').value=r.char;$('join').hidden=true;$('who').textContent=`You are player ${num}`;});
+$('go').onclick=join;
+s.on('connect',()=>{if(joined||localStorage[key])join();});
+s.on('disconnect',()=>{held=0;$('who').textContent='Reconnecting…';});
+$('char').onchange=()=>s.emit('char',+$('char').value);
+s.on('lobby',l=>{if(!joined)return;$('wait').hidden=l.playing;$('pad').hidden=!l.playing;$('who').textContent=`You are player ${num}`;if(!l.playing)held=0;});
+for(const b of document.querySelectorAll('[data-b]')){
+  const set=on=>{held=on?held|b.dataset.b:held&~b.dataset.b;b.classList.toggle('on',on);s.emit('input',held);if(on)navigator.vibrate?.(15);};
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(true);};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>set(false);
+  b.oncontextmenu=e=>e.preventDefault();
+}
+</script>
