@@ -1,10 +1,10 @@
 import {CHARS,ARENAS} from '../shared/roster.js';
 export const W=1600,H=900,FLOOR=780,DT=1/60;
-export const BIT={l:1,r:2,j:4,a:8,b:16,s:32,u:64};
+export const BIT={l:1,r:2,j:4,a:8,b:16,s:32,u:64,d:128,c:256};
 export function createMatch(players,mode,arena){
   return {mode,arena,time:120,intro:4,shots:[],events:[],over:null,f:players.map((p,i)=>spawn({id:p.id,name:p.name,char:p.char,team:mode===1?i%2:i,kills:0,prev:0},i,players.length))};
 }
-function spawn(f,i,n){return Object.assign(f,{x:150+1300*(i+.5)/n,y:FLOOR,vx:0,vy:0,face:i<n/2?1:-1,hp:100,ult:f.ult||0,cd:0,atk:0,combo:0,chain:0,stun:0,inv:1.5,dead:0,act:'',actT:0,block:false,jumps:0,done:false})}
+function spawn(f,i,n){return Object.assign(f,{x:150+1300*(i+.5)/n,y:FLOOR,vx:0,vy:0,face:i<n/2?1:-1,hp:100,ult:f.ult||0,cd:0,dcd:0,atk:0,combo:0,chain:0,stun:0,inv:1.5,dead:0,act:'',actT:0,block:false,jumps:0,done:false})}
 const foes=(m,f)=>m.f.filter(o=>o!==f&&!o.dead&&o.team!==f.team);
 const fx=(m,t,x,y,c,d)=>m.events.push({t,x,y,c,d});
 function hit(m,s,t,dmg,kx,ky,stun=.25){
@@ -14,7 +14,7 @@ function hit(m,s,t,dmg,kx,ky,stun=.25){
   t.hp-=dmg;t.vx=kx*k;t.vy=ky*k;
   if(!blk){t.stun=stun;t.act='';}
   s.ult=Math.min(100,s.ult+dmg*1.3);t.ult=Math.min(100,t.ult+dmg*.7);
-  fx(m,blk?'block':'hit',t.x,t.y-70,C.c,dmg);
+  m.events.push({t:blk?'block':'hit',x:t.x,y:t.y-70,c:C.c,d:dmg,s:s.id});
   if(t.hp<=0){t.hp=0;t.dead=3;s.kills++;fx(m,'ko',t.x,t.y-70,CHARS[t.char].c);}
 }
 const area=(m,f,x,y,r,dmg,push,stun)=>foes(m,f).forEach(o=>{if(Math.hypot(o.x-x,o.y-70-y)<r)hit(m,f,o,dmg,Math.sign(o.x-x||1)*push,-push*.6,stun)});
@@ -55,7 +55,7 @@ export function step(m,inputs){
   m.f.forEach((f,i)=>{
     const inp=inputs.get(f.id)||{held:0,hit:0},held=inp.held,press=inp.hit;inp.hit=0;
     const C=CHARS[f.char];
-    for(const k of['cd','atk','stun','inv','chain','actT'])f[k]=Math.max(0,f[k]-DT);
+    for(const k of['cd','dcd','atk','stun','inv','chain','actT'])f[k]=Math.max(0,f[k]-DT);
     if(f.dead){
       if(m.mode===0||m.mode===3){f.dead-=DT;if(f.dead<=0){f.dead=0;spawn(f,i,m.f.length);}}
       else f.dead=Math.max(.01,f.dead-DT);
@@ -63,7 +63,10 @@ export function step(m,inputs){
     if(!f.actT)f.act='';
     const free=!f.dead&&!f.stun;
     f.block=free&&!f.act&&!!(held&BIT.b);
-    if(free&&!f.act&&!f.block){
+    const ch=free&&!!(held&BIT.c)&&!f.block&&f.vy===0&&(!f.act||f.act==='charge');
+    if(ch){f.act='charge';f.actT=.05;f.vx=0;f.ult=Math.min(100,f.ult+10*DT);}
+    else if(free&&press&BIT.d&&!f.dcd&&!f.act){f.act='step';f.actT=.16;f.dcd=1;f.block=false;fx(m,'dust',f.x,f.y,'#ddd');}
+    else if(free&&!f.act&&!f.block){
       const d=inp.x||0;
       f.vx=d*C.sp;if(d)f.face=Math.sign(d);
       if(press&BIT.j&&f.jumps<2){f.vy=-950;f.jumps++;fx(m,'dust',f.x,f.y,'#ddd');}
@@ -75,6 +78,7 @@ export function step(m,inputs){
         foes(m,f).forEach(o=>{const dx=(o.x-f.x)*f.face;if(dx>-25&&dx<(C.w?145:115)&&Math.abs(o.y-f.y)<100)hit(m,f,o,big?11:6,f.face*(big?750:180),big?-500:-90,big?.4:.22);});
       }
     } else if(f.block||f.act==='ult'||f.dead)f.vx*=.8;
+    if(f.act==='step')f.vx=f.face*1100;
     if(f.act==='ult')ultStep(m,f);
     if(f.act==='dash'){f.vx=f.face*1500;f.vy=0;foes(m,f).forEach(o=>{if(!f.hitSet.has(o)&&Math.hypot(o.x-f.x,o.y-f.y)<90){f.hitSet.add(o);hit(m,f,o,16,f.face*600,-400,.4);}});}
     if(f.stun)f.vx*=.96;

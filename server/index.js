@@ -41,12 +41,12 @@ io.on('connection',s=>{
   });
   s.on('nav',({dx,dy}={})=>{
     if(!me||me.sid!==s.id||!room.select||room.match||me.ready)return;
-    const x=(me.char%4+Math.sign(dx|0)+4)%4,y=(Math.floor(me.char/4)+Math.sign(dy|0)+3)%3;me.char=y*4+x;lobby(room);
+    me.char=(me.char+Math.sign(dx|0)+4*Math.sign(dy|0)+12)%12;lobby(room);
   });
   s.on('ready',v=>{if(me&&me.sid===s.id&&room.select&&!room.match){me.ready=!!v;begin(room);lobby(room);}});
   s.on('input',v=>{
     if(!me||me.sid!==s.id||!v||!Number.isInteger(v.b))return;
-    const i=room.inputs.get(me.id)||{held:0,hit:0},b=v.b&127;
+    const i=room.inputs.get(me.id)||{held:0,hit:0},b=v.b&511;
     i.hit|=b&~i.held;i.held=b;i.x=Math.max(-1,Math.min(1,Number(v.x)||0));room.inputs.set(me.id,i);
   });
   s.on('setup',({mode,arena}={})=>{if(host&&!room.match){room.mode=int(mode,MODES.length);room.arena=int(arena,ARENAS.length);lobby(room);}});
@@ -75,7 +75,7 @@ setInterval(()=>{
     if(io.sockets.adapter.rooms.has(r.code))r.seen=Date.now();else if(Date.now()-r.seen>600000){rooms.delete(r.code);continue;}
     const m=r.match;if(!m)continue;
     step(m,r.inputs);
-    if(n%6===0)for(const f of m.f){const p=r.players.get(f.id);if(p?.on)io.to(p.sid).emit('me',{hp:f.hp,cd:f.cd,ult:f.ult});}
+    if(n%6===0)for(const f of m.f){const p=r.players.get(f.id);if(p?.on)io.to(p.sid).emit('me',{hp:f.hp,cd:f.cd,dcd:f.dcd,ult:f.ult,time:Math.ceil(m.time)});}
     if(n%2===0||m.over){
       io.to(r.code).volatile.emit('state',{time:Math.ceil(m.time),intro:m.intro,arena:m.arena,shots:m.shots,events:m.events,
         f:m.f.map(({hitSet,prev,...f})=>f)});
